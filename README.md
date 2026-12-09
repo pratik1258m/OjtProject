@@ -1,18 +1,17 @@
-# SmartCity Emergency Response Simulator
+# SmartCity 911 Emergency Control Room
 
-A simple, single-threaded, menu-driven Core Java 17 console simulator of a city's emergency dispatch system — no Maven, no threads, no databases, and no file I/O.
+A clean, real-world, menu-driven Core Java 17 console system simulating a city emergency dispatch center — no Maven, no threads, no databases, and no file I/O.
 
 ## Project Structure
 
-All code lives in 5 files under `src/com/smartcity/`:
+Only 4 plain Java files under `src/com/smartcity/`:
 
 | File | Purpose |
 | :--- | :--- |
-| [Position.java](src/com/smartcity/Position.java) | `(row, col)` grid coordinate (`0..9`), Manhattan distance, and step movement |
-| [Incident.java](src/com/smartcity/Incident.java) | Emergency incident (`MEDICAL`, `FIRE`, `CRIME`), severity, status, and remaining steps |
-| [Unit.java](src/com/smartcity/Unit.java) | Responder (`AMBULANCE`, `FIRE_TRUCK`, `POLICE_CAR`) and step lifecycle (`IDLE -> EN_ROUTE -> ON_SCENE -> RETURNING`) |
-| [Dispatcher.java](src/com/smartcity/Dispatcher.java) | `PriorityQueue` ordered by severity/age, nearest-idle-unit dispatch, and totals |
-| [Main.java](src/com/smartcity/Main.java) | Numbered console menu (`1`–`5`) reading user input with `Scanner` |
+| [Emergency.java](src/com/smartcity/Emergency.java) | Emergency call record (`callerName`, `Type`, `Area`, `Urgency`, `Status`, timestamp, ETA) |
+| [EmergencyUnit.java](src/com/smartcity/EmergencyUnit.java) | Emergency vehicle (`Ambulance`, `Fire Truck`, `Police Car`), station area, km distance/ETA, availability |
+| [ControlRoom.java](src/com/smartcity/ControlRoom.java) | 911 control room: logs calls, dispatches nearest free vehicle, prioritizes waiting calls (`PriorityQueue`), tracks cost |
+| [Main.java](src/com/smartcity/Main.java) | Interactive 1–6 console menu |
 
 ## How to Run
 
@@ -22,41 +21,51 @@ javac --release 17 -d out src/com/smartcity/*.java
 java -cp out com.smartcity.Main
 ```
 
-Or click **Run** on `Main.java` in your IDE.
+Or click **Run** on `Main.java` in VS Code / IntelliJ.
 
 ## Sample Session
 
 ```text
-=== SmartCity Emergency Response ===
+========================================
+  SMARTCITY 911 EMERGENCY CONTROL ROOM
+========================================
 
-1. Report Emergency (Medical / Fire / Crime)
-2. Advance 1 Step (Move & Resolve)
-3. View Units & Active Incidents
-4. View Stats
-5. Exit
-Choose (1-5): 1
-Emergency type (1=Medical, 2=Fire, 3=Crime): 2
-Severity (1=Low, 2=Medium, 3=High, 4=Critical): 3
-Row (0-9, or 'row col' like 3 7): 3 7
-Reported INC-1 (HIGH FIRE at (3,7)). Dispatched FIR-2 (distance 1).
+1. Report New Emergency (911 Call)
+2. Complete / Resolve an Active Emergency
+3. View All Emergency Vehicles
+4. View Emergency Logs
+5. View City Summary Report
+6. Exit
+Choose (1-6): 1
+Caller Name: Rahul
+Emergency Type (1=Medical, 2=Fire, 3=Crime): 2
+Select City Area:
+  1. Downtown
+  2. Central Hospital
+  3. North Suburb
+  4. Industrial Park
+  5. Harbor
+Area (1-5): 4
+Urgency (1=Low, 2=Medium, 3=High, 4=Critical): 3
 
-1. Report Emergency (Medical / Fire / Crime)
-2. Advance 1 Step (Move & Resolve)
-3. View Units & Active Incidents
-4. View Stats
-5. Exit
-Choose (1-5): 2
---- Step #1 ---
-- FIR-2 arrived at INC-1 (3,7)
+Emergency EMG-1 logged at 14:58:54.
+Dispatched: FIR-2 (Fire Truck from Industrial Park) | Distance: 0 km | ETA: 2 mins | Cost: $2500
 
-Choose (1-5): 4
---- Stats ---
-  Steps Run : 1
-  Reported  : 1
-  Resolved  : 0
-  Missed    : 0
-  Total Cost: $0
+Choose (1-6): 2
+Active Emergencies:
+  1. EMG-1 | Fire (HIGH) at Industrial Park | Caller: Rahul | Unit: FIR-2
+Select number to resolve (0 to cancel): 1
+Resolved EMG-1 (Fire at Industrial Park). FIR-2 is now AVAILABLE.
 
-Choose (1-5): 5
-Goodbye!
+Choose (1-6): 5
+--- City Summary Report ---
+  Total Calls : 1
+  Active      : 0
+  Waiting     : 0
+  Resolved    : 1
+  Medical/Fire/Crime: 0 / 1 / 0
+  Total Cost  : $2500
+
+Choose (1-6): 6
+System closed. Stay safe!
 ```

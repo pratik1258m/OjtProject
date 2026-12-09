@@ -4,22 +4,24 @@ import java.util.List;
 import java.util.Scanner;
 
 /**
- * Simple menu-driven console entry point for SmartCity Emergency Response.
+ * Console UI for the SmartCity 911 Emergency Control Room.
  */
 public class Main {
 
     public static void main(String[] args) {
-        Dispatcher dispatcher = new Dispatcher(List.of(
-                new Unit("AMB-1", Unit.Type.AMBULANCE, new Position(4, 4)),
-                new Unit("AMB-2", Unit.Type.AMBULANCE, new Position(1, 1)),
-                new Unit("FIR-1", Unit.Type.FIRE_TRUCK, new Position(8, 2)),
-                new Unit("FIR-2", Unit.Type.FIRE_TRUCK, new Position(2, 7)),
-                new Unit("POL-1", Unit.Type.POLICE_CAR, new Position(1, 4)),
-                new Unit("POL-2", Unit.Type.POLICE_CAR, new Position(4, 1))
+        ControlRoom controlRoom = new ControlRoom(List.of(
+                new EmergencyUnit("AMB-1", EmergencyUnit.VehicleType.AMBULANCE, Emergency.Area.CENTRAL_HOSPITAL),
+                new EmergencyUnit("AMB-2", EmergencyUnit.VehicleType.AMBULANCE, Emergency.Area.NORTH_SUBURB),
+                new EmergencyUnit("FIR-1", EmergencyUnit.VehicleType.FIRE_TRUCK, Emergency.Area.DOWNTOWN),
+                new EmergencyUnit("FIR-2", EmergencyUnit.VehicleType.FIRE_TRUCK, Emergency.Area.INDUSTRIAL_PARK),
+                new EmergencyUnit("POL-1", EmergencyUnit.VehicleType.POLICE_CAR, Emergency.Area.DOWNTOWN),
+                new EmergencyUnit("POL-2", EmergencyUnit.VehicleType.POLICE_CAR, Emergency.Area.HARBOR)
         ));
 
         try (Scanner scanner = new Scanner(System.in, "UTF-8")) {
-            System.out.println("=== SmartCity Emergency Response ===");
+            System.out.println("========================================");
+            System.out.println("  SMARTCITY 911 EMERGENCY CONTROL ROOM");
+            System.out.println("========================================");
 
             boolean running = true;
             while (running) {
@@ -29,153 +31,179 @@ public class Main {
                     break;
                 }
                 switch (choice.trim()) {
-                    case "1" -> handleReport(scanner, dispatcher);
-                    case "2" -> handleStep(dispatcher);
-                    case "3" -> printStatus(dispatcher);
-                    case "4" -> printStats(dispatcher);
-                    case "5" -> running = false;
-                    default -> System.out.println("Please enter a number from 1 to 5.");
+                    case "1" -> handleNewCall(scanner, controlRoom);
+                    case "2" -> handleResolveCall(scanner, controlRoom);
+                    case "3" -> showVehicles(controlRoom);
+                    case "4" -> showEmergencyLogs(controlRoom);
+                    case "5" -> showSummary(controlRoom);
+                    case "6" -> running = false;
+                    default -> System.out.println("Please enter a number from 1 to 6.");
                 }
             }
-            System.out.println("Goodbye!");
+            System.out.println("System closed. Stay safe!");
         }
     }
 
     private static void printMenu() {
         System.out.println();
-        System.out.println("1. Report Emergency (Medical / Fire / Crime)");
-        System.out.println("2. Advance 1 Step (Move & Resolve)");
-        System.out.println("3. View Units & Active Incidents");
-        System.out.println("4. View Stats");
-        System.out.println("5. Exit");
-        System.out.print("Choose (1-5): ");
+        System.out.println("1. Report New Emergency (911 Call)");
+        System.out.println("2. Complete / Resolve an Active Emergency");
+        System.out.println("3. View All Emergency Vehicles");
+        System.out.println("4. View Emergency Logs");
+        System.out.println("5. View City Summary Report");
+        System.out.println("6. Exit");
+        System.out.print("Choose (1-6): ");
     }
 
-    private static void handleReport(Scanner scanner, Dispatcher dispatcher) {
-        Incident.Type type = askType(scanner);
-        if (type == null) {
+    private static void handleNewCall(Scanner scanner, ControlRoom controlRoom) {
+        System.out.print("Caller Name: ");
+        String caller = readLine(scanner);
+        if (caller == null) {
             return;
         }
-        Incident.Severity severity = askSeverity(scanner);
-        if (severity == null) {
+        caller = caller.isBlank() ? "Anonymous" : caller.trim();
+
+        Emergency.Type type = askEmergencyType(scanner);
+        Emergency.Area area = askArea(scanner);
+        Emergency.Urgency urgency = askUrgency(scanner);
+        if (type == null || area == null || urgency == null) {
             return;
         }
-        Position pos = askPosition(scanner);
-        if (pos == null) {
-            return;
-        }
-        System.out.println(dispatcher.reportIncident(type, severity, pos));
+
+        System.out.println();
+        System.out.println(controlRoom.logEmergency(caller, type, area, urgency));
     }
 
-    private static Incident.Type askType(Scanner scanner) {
+    private static Emergency.Type askEmergencyType(Scanner scanner) {
         while (true) {
-            System.out.print("Emergency type (1=Medical, 2=Fire, 3=Crime): ");
+            System.out.print("Emergency Type (1=Medical, 2=Fire, 3=Crime): ");
             String input = readLine(scanner);
             if (input == null) {
                 return null;
             }
             switch (input.trim()) {
-                case "1" -> { return Incident.Type.MEDICAL; }
-                case "2" -> { return Incident.Type.FIRE; }
-                case "3" -> { return Incident.Type.CRIME; }
+                case "1" -> { return Emergency.Type.MEDICAL; }
+                case "2" -> { return Emergency.Type.FIRE; }
+                case "3" -> { return Emergency.Type.CRIME; }
                 default -> System.out.println("Please enter 1, 2, or 3.");
             }
         }
     }
 
-    private static Incident.Severity askSeverity(Scanner scanner) {
+    private static Emergency.Area askArea(Scanner scanner) {
+        Emergency.Area[] areas = Emergency.Area.values();
         while (true) {
-            System.out.print("Severity (1=Low, 2=Medium, 3=High, 4=Critical): ");
+            System.out.println("Select City Area:");
+            for (int i = 0; i < areas.length; i++) {
+                System.out.println("  " + (i + 1) + ". " + areas[i].getLabel());
+            }
+            System.out.print("Area (1-" + areas.length + "): ");
+            String input = readLine(scanner);
+            if (input == null) {
+                return null;
+            }
+            try {
+                int idx = Integer.parseInt(input.trim()) - 1;
+                if (idx >= 0 && idx < areas.length) {
+                    return areas[idx];
+                }
+            } catch (NumberFormatException ignored) {
+                // Re-prompt below.
+            }
+            System.out.println("Please enter a number from 1 to " + areas.length + ".");
+        }
+    }
+
+    private static Emergency.Urgency askUrgency(Scanner scanner) {
+        while (true) {
+            System.out.print("Urgency (1=Low, 2=Medium, 3=High, 4=Critical): ");
             String input = readLine(scanner);
             if (input == null) {
                 return null;
             }
             switch (input.trim()) {
-                case "1" -> { return Incident.Severity.LOW; }
-                case "2" -> { return Incident.Severity.MEDIUM; }
-                case "3" -> { return Incident.Severity.HIGH; }
-                case "4" -> { return Incident.Severity.CRITICAL; }
+                case "1" -> { return Emergency.Urgency.LOW; }
+                case "2" -> { return Emergency.Urgency.MEDIUM; }
+                case "3" -> { return Emergency.Urgency.HIGH; }
+                case "4" -> { return Emergency.Urgency.CRITICAL; }
                 default -> System.out.println("Please enter 1, 2, 3, or 4.");
             }
         }
     }
 
-    private static Position askPosition(Scanner scanner) {
-        while (true) {
-            System.out.print("Row (0-9, or 'row col' like 3 7): ");
-            String input = readLine(scanner);
-            if (input == null) {
-                return null;
+    private static void handleResolveCall(Scanner scanner, ControlRoom controlRoom) {
+        List<Emergency> active = controlRoom.getActiveEmergencies();
+        if (active.isEmpty()) {
+            System.out.println("No active emergencies to resolve.");
+            return;
+        }
+        System.out.println("Active Emergencies:");
+        for (int i = 0; i < active.size(); i++) {
+            Emergency e = active.get(i);
+            System.out.printf("  %d. %s | %s (%s) at %s | Caller: %s | Unit: %s%n",
+                    i + 1, e.getId(), e.getType().getLabel(), e.getUrgency(),
+                    e.getArea().getLabel(), e.getCallerName(), e.getAssignedUnit().getUnitId());
+        }
+        System.out.print("Select number to resolve (0 to cancel): ");
+        String input = readLine(scanner);
+        if (input == null) {
+            return;
+        }
+        try {
+            int choice = Integer.parseInt(input.trim());
+            if (choice == 0) {
+                return;
             }
-            String[] parts = input.trim().split("\\s+");
-            try {
-                if (parts.length == 2) {
-                    return new Position(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
-                }
-                if (parts.length == 1 && !parts[0].isEmpty()) {
-                    int row = Integer.parseInt(parts[0]);
-                    if (row < Position.MIN || row > Position.MAX) {
-                        System.out.println("Row must be between 0 and 9.");
-                        continue;
-                    }
-                    System.out.print("Col (0-9): ");
-                    String colInput = readLine(scanner);
-                    if (colInput == null) {
-                        return null;
-                    }
-                    int col = Integer.parseInt(colInput.trim());
-                    return new Position(row, col);
-                }
-                System.out.println("Please enter a row (0-9) or 'row col' like 3 7.");
-            } catch (IllegalArgumentException ex) {
-                System.out.println("Invalid coordinates (" + ex.getMessage() + "). Try again.");
+            if (choice >= 1 && choice <= active.size()) {
+                System.out.println(controlRoom.resolveEmergency(active.get(choice - 1)));
+                return;
             }
+        } catch (NumberFormatException ignored) {
+            // Fall through to error message.
+        }
+        System.out.println("Invalid selection.");
+    }
+
+    private static void showVehicles(ControlRoom controlRoom) {
+        System.out.println("--- Emergency Vehicles ---");
+        for (EmergencyUnit u : controlRoom.getUnits()) {
+            String status = u.isAvailable()
+                    ? "AVAILABLE"
+                    : "ON CALL (" + u.getCurrentEmergencyId() + ")";
+            System.out.printf("  %-6s %-11s | Station: %-17s | %-18s | Handled: %d%n",
+                    u.getUnitId(), u.getVehicleType().getLabel(),
+                    u.getStationArea().getLabel(), status, u.getCasesHandled());
         }
     }
 
-    private static void handleStep(Dispatcher dispatcher) {
-        List<String> events = dispatcher.step();
-        System.out.println("--- Step #" + dispatcher.getStepCount() + " ---");
-        if (events.isEmpty()) {
-            System.out.println("Nothing active right now. Press 1 to report an emergency.");
-        } else {
-            for (String event : events) {
-                System.out.println("- " + event);
-            }
+    private static void showEmergencyLogs(ControlRoom controlRoom) {
+        List<Emergency> all = controlRoom.getAllEmergencies();
+        System.out.println("--- Emergency Call Log ---");
+        if (all.isEmpty()) {
+            System.out.println("  No emergencies reported yet.");
+            return;
+        }
+        for (Emergency e : all) {
+            String unitText = e.getAssignedUnit() == null
+                    ? "Unassigned"
+                    : e.getAssignedUnit().getUnitId() + " (ETA " + e.getEtaMinutes() + "m)";
+            System.out.printf("  %s [%s] | %-8s %-7s | %-17s | Caller: %-10s | %s | $%d%n",
+                    e.getId(), e.getFormattedTime(), e.getStatus(), e.getType().getLabel(),
+                    e.getArea().getLabel(), e.getCallerName(), unitText, e.getUrgency().cost);
         }
     }
 
-    private static void printStatus(Dispatcher dispatcher) {
-        System.out.println("--- Units ---");
-        for (Unit u : dispatcher.getUnits()) {
-            String extra = u.getAssignedIncident() == null
-                    ? ""
-                    : " -> " + u.getAssignedIncident().getId();
-            System.out.printf("  %-6s %-10s %-9s at %s%s%n",
-                    u.getId(), u.getType(), u.getStatus(), u.getPosition(), extra);
-        }
-
-        List<Incident> open = dispatcher.getOpenIncidents();
-        System.out.println("--- Active Incidents ---");
-        if (open.isEmpty()) {
-            System.out.println("  None");
-        } else {
-            for (Incident inc : open) {
-                String assigned = inc.getAssignedUnitId() == null ? "waiting" : inc.getAssignedUnitId();
-                System.out.printf("  %-6s %-7s %-8s at %s [%s, %d steps left]%n",
-                        inc.getId(), inc.getType(), inc.getSeverity(),
-                        inc.getPosition(), assigned, inc.getRemainingTicks());
-            }
-        }
-    }
-
-    private static void printStats(Dispatcher dispatcher) {
-        System.out.println("--- Stats ---");
-        System.out.println("  Steps Run : " + dispatcher.getStepCount());
-        System.out.println("  Reported  : " + dispatcher.getTotalReported());
-        System.out.println("  Resolved  : " + dispatcher.getResolvedCount());
-        System.out.println("  Missed    : " + dispatcher.getMissedCount());
-        System.out.println("  Total Cost: $" + dispatcher.getTotalCost());
+    private static void showSummary(ControlRoom controlRoom) {
+        System.out.println("--- City Summary Report ---");
+        System.out.println("  Total Calls : " + controlRoom.getAllEmergencies().size());
+        System.out.println("  Active      : " + controlRoom.countByStatus(Emergency.Status.ACTIVE));
+        System.out.println("  Waiting     : " + controlRoom.countByStatus(Emergency.Status.WAITING));
+        System.out.println("  Resolved    : " + controlRoom.countByStatus(Emergency.Status.RESOLVED));
+        System.out.println("  Medical/Fire/Crime: "
+                + controlRoom.countByType(Emergency.Type.MEDICAL) + " / "
+                + controlRoom.countByType(Emergency.Type.FIRE) + " / "
+                + controlRoom.countByType(Emergency.Type.CRIME));
+        System.out.println("  Total Cost  : $" + controlRoom.getTotalCost());
     }
 
     private static String readLine(Scanner scanner) {
